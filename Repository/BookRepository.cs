@@ -4,11 +4,11 @@ using Microsoft.Data.Sqlite;
 
 namespace BookcaseApp.Repository;
 
-public class BookRepository(Database database) {
+public class BookRepository(AppDbContext dbContext) {
   /// <summary>
   /// Campo privado al cual se le inyecta una referencia de la coneción a la base de datos.
   /// </summary>
-  private readonly Database _database = database;
+  private readonly AppDbContext _dbContext = dbContext;
 
 
   /// <summary>
@@ -16,95 +16,44 @@ public class BookRepository(Database database) {
   /// </summary>
   /// <returns>Una colección de libros de la base de datos</returns>
   public List<Book> FindAll() {
-    // var sql = "SELECT id_libro,titulo, descripcion, isbn, fecha FROM libro";
-
-    using var connection = _database.GetConnection();
-    // using var command = new SqliteCommand(sql, connection);
-
-    using var command = connection.CreateCommand();
-    command.CommandText = "SELECT id_libro,titulo, descripcion, isbn, fecha FROM libro";
-
-    using var reader = command.ExecuteReader();
-
-    List<Book> books = [];
-
-    while (reader.Read()) {
-
-      books.Add(
-        new Book {
-          IdBook = reader.GetInt32(0),
-          Title = reader.GetString(1),
-          Description = reader.GetString(2),
-          Isbn = reader.GetString(3),
-          DatePurchased = reader.GetString(4)
-        }
-      );
-
-    }
+    List<Book> books = _dbContext.Books.ToList();
 
     return books;
   }
 
   public bool ExistOne() {
-    using var connection = _database.GetConnection();
-    using var command = connection.CreateCommand();
-
-    command.CommandText = """
-      SELECT EXISTS(SELECT * FROM libro);
-    """;
-
-    bool exist = Convert.ToBoolean(command.ExecuteScalar());
-
-    return exist;
+    return _dbContext.Books.Any();
   }
 
   public int Delete(int id) {
-    using var connection = _database.GetConnection();
-    using var command = connection.CreateCommand();
+    var book = _dbContext.Books.FirstOrDefault(b => b.IdBook == id);
 
-    command.CommandText = "DELETE FROM libro WHERE id_libro = @id";
+    if (book is null) return 0;
 
-    command.Parameters.AddWithValue("@id", id);
+    _dbContext.Books.Remove(book);
+    _dbContext.SaveChanges();
 
-    return command.ExecuteNonQuery();
+    return 1;
   }
 
   public int Create(string title, string description, string isbn, string datePurchased) {
-    using var connection = _database.GetConnection();
-    using var command = connection.CreateCommand();
+    Book book = new() { Title = title, Description = description, Isbn = isbn, DatePurchased = datePurchased };
 
-    command.CommandText = """
-      INSERT INTO libro(titulo, descripcion, isbn, fecha)
-      VALUES(@title, @description, @isbn, @datePurchased)
-    """;
+    _dbContext.Add(book);
 
-    command.Parameters.AddWithValue("@title", title);
-    command.Parameters.AddWithValue("@description", description);
-    command.Parameters.AddWithValue("@isbn", isbn);
-    command.Parameters.AddWithValue("@datePurchased", datePurchased);
-
-    return command.ExecuteNonQuery();
+    return _dbContext.SaveChanges();
   }
 
   public int Update(int id, string title, string description, string isbn, string datePurchased) {
-    using var connection = _database.GetConnection();
-    using var command = connection.CreateCommand();
+    var book = _dbContext.Books.FirstOrDefault(b => b.IdBook == id);
 
-    command.CommandText = """
-      UPDATE libro SET
-        titulo = @title,
-        descripcion = @description,
-        isbn = @isbn,
-        fecha = @datePurchased
-      WHERE id_libro = @id
-    """;
+    if (book is null) return 0;
 
-    command.Parameters.AddWithValue("@title", title);
-    command.Parameters.AddWithValue("@description", description);
-    command.Parameters.AddWithValue("@isbn", isbn);
-    command.Parameters.AddWithValue("@datePurchased", datePurchased);
-    command.Parameters.AddWithValue("@id", id);
+    book.Title = title;
+    book.Description = description;
+    book.Isbn = isbn;
+    book.DatePurchased = datePurchased;
 
-    return command.ExecuteNonQuery();
+    return _dbContext.SaveChanges();
   }
 }
