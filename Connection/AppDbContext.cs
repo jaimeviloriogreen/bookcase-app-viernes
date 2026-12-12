@@ -8,7 +8,16 @@ public class AppDbContext(string dbPath) : DbContext {
   protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) {
     optionsBuilder.UseSqlite($"Data Source={_dbPath}");
   }
+  public void Seed() {
+    if (!Books.Any()) {
+      Books.Add(new Book {
+        Title = "1984",
+        Description = "Novela distótica",
+        Isbn = "ABC-001",
+        DatePurchased = "01-01-2020"
+      });
 
-  //TODO:  Crear un seed(alimenta mi app con datos iniciales)
-
+      SaveChanges();
+    }
+  }
 }
